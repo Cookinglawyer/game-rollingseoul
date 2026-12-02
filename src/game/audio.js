@@ -1,9 +1,10 @@
 // Web Audio로 직접 만드는 효과음 (파일 없음)
 let ctx = null;
+let adPause = false; // 포털 광고 중에는 소리를 멈춰 둔다 (src/platform.js)
 
 export function initAudio() {
   if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended' && !adPause) ctx.resume();
     return ctx;
   }
   try {
@@ -12,6 +13,14 @@ export function initAudio() {
     ctx = null;
   }
   return ctx;
+}
+
+// 광고가 나오는 동안 효과음·음악을 모두 멈춘다 (음악도 같은 AudioContext를 쓴다)
+export function setAudioSuspended(on) {
+  adPause = on;
+  if (!ctx) return;
+  if (on) ctx.suspend().catch(() => {});
+  else ctx.resume().catch(() => {});
 }
 
 function tone(freq, dur, type = 'sine', gain = 0.15, slide = 1) {

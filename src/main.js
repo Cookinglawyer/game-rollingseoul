@@ -2,6 +2,9 @@ import { STAGES } from './stages.js';
 import { Game, formatSize as formatBall } from './game/Game.js';
 import { playMusic, toggleMusic, isMusicMuted } from './game/music.js';
 import { t, getLang, setLang, onLangChange, applyStatic, stageText } from './i18n.js';
+import { initPlatform, onPortal, happytime, midgameAd } from './platform.js';
+
+const portalReady = initPlatform();
 
 const SAVE_KEY = 'seoul-ddamukgi-save';
 
@@ -155,6 +158,7 @@ function showResult(stage, res) {
   $g('result-eaten').textContent = `${res.buildings} / ${res.buildingsTotal}`;
   $g('result-time').textContent = formatTime(secs);
   if (res.win) {
+    happytime();
     const prev = save.cleared[stage.id];
     const best = !prev || res.timeUsed < prev.time;
     save.cleared[stage.id] = best ? { size: res.size, time: res.timeUsed } : prev;
@@ -177,8 +181,17 @@ $g('btn-pause').addEventListener('click', () => togglePause(true));
 $g('btn-resume').addEventListener('click', () => togglePause(false));
 $g('btn-retry-pause').addEventListener('click', () => startGame(game.stage));
 $g('btn-quit').addEventListener('click', leaveGame);
-$g('btn-retry').addEventListener('click', () => startGame(game.stage));
-$g('btn-next').addEventListener('click', leaveGame);
+// 결과 화면에서 다음으로 넘어갈 때: 포털이면 판과 판 사이 광고를 먼저 (아니면 바로)
+let adBusy = false;
+async function afterResult(next) {
+  if (adBusy) return;
+  adBusy = true;
+  await midgameAd();
+  adBusy = false;
+  next();
+}
+$g('btn-retry').addEventListener('click', () => afterResult(() => startGame(game.stage)));
+$g('btn-next').addEventListener('click', () => afterResult(leaveGame));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) togglePause(true);
 });
@@ -400,6 +413,10 @@ show('screen-title');
 
 // ---------- 앱 설치 (홈 화면에 추가) ----------
 // http(s)로 열었을 때만. 미리보기 등 서비스 워커를 못 쓰는 곳에서는 조용히 넘어간다.
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+// 다른 사이트 안에 들어가 있을 때(itch.io·CrazyGames 등 iframe)는 등록하지 않는다.
+portalReady.then(() => {
+  const embedded = window.top !== window.self;
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !embedded && !onPortal()) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+});

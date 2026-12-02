@@ -33,6 +33,10 @@ GitHub Pages 주소(https://cookinglawyer.github.io/game-rollingseoul/)로 열�
 - 건물 이름 말풍선: English면 OSM `name:en`(지도 파일의 `ne`)이 있으면 영어, 없으면 한국어.
   `'101동'` 같은 이름에 단지 이름을 붙인 건물(`apt_names.py`)은 한국어로 둔다.
 
+## 게임 포털에 올리기
+
+itch.io·CrazyGames 업로드 방법, 페이지 문구, 표지·스크린샷(`docs/store/`): [docs/portal-upload.md](docs/portal-upload.md)
+
 ## 조작
 
 | 키 | 동작 |
@@ -62,6 +66,7 @@ GitHub Pages 주소(https://cookinglawyer.github.io/game-rollingseoul/)로 열�
 index.html            화면 구성 (타이틀, 스테이지 선택, 브리핑, 게임, 결과)
 src/main.js           화면 전환, 저장(localStorage), 타이틀 배경 애니메이션
 src/i18n.js           언어 선택(한국어/English): 문구, 저장, 스테이지·소품·건물 이름 고르기
+src/platform.js       게임 포털 연동 (CrazyGames SDK: 로딩·플레이 신호, 판 사이 광고). SDK가 없으면 아무것도 안 함
 src/stages.js         스테이지 목록과 설정 (시간, 시작 크기, 지도 파일)
 src/game/Game.js      게임 루프: 공 굴리기, 흡수(물건·건물), 카메라, HUD, 승패
 src/game/player.js    공을 미는 캐릭터 (5등신 블록 인형, 검은 반팔티·형광 연두 반바지, 키 16cm 고정)
@@ -76,6 +81,7 @@ src/game/audio.js     효과음 (Web Audio로 합성, 파일 없음)
 src/game/music.js     배경 음악: 메뉴곡·게임곡을 Web Audio로 직접 연주 (남은 시간 30초부터 빨라짐)
 vendor/               Three.js r170 (MIT)
 manifest.webmanifest  앱 설치 정보, sw.js 오프라인 저장, icons/ 앱 아이콘
+tools/build_portal.sh 포털 업로드용 zip (dist/seoul-itch.zip, dist/seoul-crazygames.zip)
 tools/fetch_osm.py    OpenStreetMap → data/<구역>.json 변환
 tools/build_seoul.py  서울 전체(11스테이지): 나눠 받은 파일을 합쳐 data/seoul.json
 tools/fetch_terrain.py 지도에 실제 지형 높이 넣기 (AWS Terrain Tiles)

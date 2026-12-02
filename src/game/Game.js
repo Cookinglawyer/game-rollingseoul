@@ -8,6 +8,7 @@ import { Player } from './player.js';
 import { facadeMaterial } from './facades.js';
 import { createSky, pickWeather, sunDirection } from './sky.js';
 import { t, propName, buildingName, stageText, joinList } from '../i18n.js';
+import { loadingStart, loadingStop, setPlaying } from '../platform.js';
 
 // 흡수할 때 부피가 얼마나 늘어나는지: 지름³ += GROWTH × 크기³
 const GROWTH = 2.6;
@@ -128,10 +129,12 @@ export class Game {
   }
 
   async start() {
+    loadingStart();
     const map = (this.stage.map && (await loadMap(this.stage.map))) || emptyMap();
-    if (this.disposed) return;
+    if (this.disposed) return loadingStop();
     this.mapData = map;
     const facades = await facadeMaterial();
+    loadingStop();
     if (this.disposed) return;
     this.world = new World(map, facades);
     this.rand = rng(this.stage.id);
@@ -544,6 +547,7 @@ export class Game {
       const label = this.$('#countdown');
       if (this.countdown <= 0) {
         label.textContent = t('game.go');
+        setPlaying(true);
         setTimeout(() => { label.hidden = true; }, 700);
       } else {
         label.hidden = false;
@@ -967,10 +971,12 @@ export class Game {
     this.paused = p;
     this.last = performance.now();
     duckMusic(p);
+    setPlaying(!p && this.countdown <= 0);
   }
 
   finish(win) {
     this.running = false;
+    setPlaying(false);
     stopMusic();
     fanfare(win);
     this.onEnd({
@@ -987,6 +993,7 @@ export class Game {
 
   dispose() {
     this.disposed = true;
+    setPlaying(false);
     cancelAnimationFrame(this._raf);
     window.removeEventListener('resize', this._resize);
     this.input?.dispose();
