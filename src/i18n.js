@@ -1,21 +1,22 @@
-// 언어 선택 (한국어 / English). 고른 언어는 localStorage에 저장해 다음에도 유지한다.
+// 언어 선택 (한국어 / English). 고른 언어는 저장해(src/storage.js) 다음에도 유지한다.
 // 화면 문구는 STRINGS, 스테이지는 stages.js의 en, 소품은 props.js의 en, 건물 이름은 지도의 ne(OSM name:en).
+import { getItem, setItem } from './storage.js';
+
 const LANG_KEY = 'seoul-ddamukgi-lang';
 export const LANGS = ['ko', 'en'];
 
-function loadLang() {
-  try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (LANGS.includes(saved)) return saved;
-  } catch {
-    // 저장이 막힌 환경
-  }
-  // 처음 열 때는 브라우저 언어를 따른다 (한국어가 아니면 English)
-  return /^ko\b/i.test(navigator.language || 'ko') ? 'ko' : 'en';
-}
-
-let lang = loadLang();
+let lang = 'ko';
 const listeners = new Set();
+
+// 저장된 언어를 읽는다 (main.js가 저장소를 정한 뒤 한 번 부른다).
+// 저장된 게 없으면: 포털(CrazyGames)에서는 English, 그 밖에서는 브라우저 언어(한국어가 아니면 English)
+export function initLang({ portal = false } = {}) {
+  const saved = getItem(LANG_KEY);
+  if (LANGS.includes(saved)) lang = saved;
+  else if (portal) lang = 'en';
+  else lang = /^ko\b/i.test(navigator.language || 'ko') ? 'ko' : 'en';
+  return lang;
+}
 
 export function getLang() {
   return lang;
@@ -24,11 +25,7 @@ export function getLang() {
 export function setLang(next) {
   if (!LANGS.includes(next) || next === lang) return;
   lang = next;
-  try {
-    localStorage.setItem(LANG_KEY, lang);
-  } catch {
-    // 이번 실행 동안만 유지
-  }
+  setItem(LANG_KEY, lang);
   for (const fn of listeners) fn(lang);
 }
 

@@ -1,17 +1,23 @@
 import { STAGES } from './stages.js';
 import { Game, formatSize as formatBall } from './game/Game.js';
 import { playMusic, toggleMusic, isMusicMuted } from './game/music.js';
-import { t, getLang, setLang, onLangChange, applyStatic, stageText } from './i18n.js';
+import { t, getLang, setLang, onLangChange, applyStatic, stageText, initLang } from './i18n.js';
 import { initPlatform, onPortal, happytime, midgameAd } from './platform.js';
+import { getItem, setItem } from './storage.js';
+import { loadMusicPref } from './game/music.js';
 
-const portalReady = initPlatform();
+// 포털 SDK를 먼저 준비한다 (저장소가 CrazyGames Data 모듈로 바뀔 수 있으므로 저장된 값은 그 뒤에 읽는다)
+await initPlatform();
+// CrazyGames용 묶음(SDK 스크립트가 들어간 것)은 SDK가 늦거나 실패해도 처음 언어는 English
+initLang({ portal: onPortal() || Boolean(window.CrazyGames) });
+loadMusicPref();
 
 const SAVE_KEY = 'seoul-ddamukgi-save';
 
 // ---------- 저장 데이터 ----------
 function loadSave() {
   try {
-    return JSON.parse(localStorage.getItem(SAVE_KEY)) || { cleared: {} };
+    return JSON.parse(getItem(SAVE_KEY)) || { cleared: {} };
   } catch {
     return { cleared: {} };
   }
@@ -19,11 +25,7 @@ function loadSave() {
 const save = loadSave();
 
 function writeSave() {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
-  } catch {
-    // 저장이 막힌 환경에서는 이번 실행 동안만 기록 유지
-  }
+  setItem(SAVE_KEY, JSON.stringify(save));
 }
 
 // 앞 스테이지를 클리어해야 다음 스테이지가 열린다
@@ -414,9 +416,6 @@ show('screen-title');
 // ---------- 앱 설치 (홈 화면에 추가) ----------
 // http(s)로 열었을 때만. 미리보기 등 서비스 워커를 못 쓰는 곳에서는 조용히 넘어간다.
 // 다른 사이트 안에 들어가 있을 때(itch.io·CrazyGames 등 iframe)는 등록하지 않는다.
-portalReady.then(() => {
-  const embedded = window.top !== window.self;
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !embedded && !onPortal()) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
-});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && window.top === window.self && !onPortal()) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

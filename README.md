@@ -67,6 +67,7 @@ index.html            화면 구성 (타이틀, 스테이지 선택, 브리핑, 
 src/main.js           화면 전환, 저장(localStorage), 타이틀 배경 애니메이션
 src/i18n.js           언어 선택(한국어/English): 문구, 저장, 스테이지·소품·건물 이름 고르기
 src/platform.js       게임 포털 연동 (CrazyGames SDK: 로딩·플레이 신호, 판 사이 광고). SDK가 없으면 아무것도 안 함
+src/storage.js        저장소: 평소 localStorage, CrazyGames에서는 SDK Data 모듈 (클리어 기록·언어·음악 설정)
 src/stages.js         스테이지 목록과 설정 (시간, 시작 크기, 지도 파일)
 src/game/Game.js      게임 루프: 공 굴리기, 흡수(물건·건물), 카메라, HUD, 승패
 src/game/player.js    공을 미는 캐릭터 (5등신 블록 인형, 검은 반팔티·형광 연두 반바지, 키 16cm 고정)

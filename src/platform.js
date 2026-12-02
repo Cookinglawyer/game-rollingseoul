@@ -3,18 +3,24 @@
 // GitHub Pages·itch.io에서는 SDK가 없으므로 아래 함수는 모두 아무것도 하지 않는다.
 // SDK 호출은 하나하나 있는지 확인하고 try/catch로 감싸, SDK가 바뀌거나 실패해도 게임은 그대로 돈다.
 import { setAudioSuspended } from './game/audio.js';
+import { useStorage } from './storage.js';
 
 const sdk = () => window.CrazyGames?.SDK;
 let active = false;
 let playing = false;
 
-// 시작할 때 한 번. 포털이면 true
+// 시작할 때 한 번. 포털이면 true. SDK 초기화가 너무 오래 걸리면(5초) 포털 기능 없이 시작한다.
 export async function initPlatform() {
   if (!sdk()) return false;
   try {
-    await sdk().init();
+    await Promise.race([
+      sdk().init(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
+    ]);
     // environment: 'crazygames'(실제 사이트), 'local'(개발 중 테스트), 'disabled'(그 밖의 곳)
     active = sdk().environment !== 'disabled';
+    // 저장은 CrazyGames Data 모듈로 (로그인 사용자는 계정에, 아니면 SDK가 알아서 브라우저에)
+    if (active && sdk().data?.getItem) useStorage(sdk().data);
   } catch (e) {
     console.warn('CrazyGames SDK init 실패:', e);
     active = false;

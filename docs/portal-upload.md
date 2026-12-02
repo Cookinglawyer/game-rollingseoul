@@ -38,7 +38,10 @@ bash tools/build_portal.sh crazygames
 ## CrazyGames
 
 1. https://developer.crazygames.com 가입 (개발자 포털)
-2. 새 게임 제출 → HTML5 → `dist/seoul-crazygames.zip` 올리기
+2. 새 게임 제출 → HTML5 → `dist/seoul-crazygames.zip`의 **압축을 풀고**, 폴더 안의 6개 항목(`index.html`, `manifest.webmanifest`, `data`, `icons`, `src`, `vendor`)을 한꺼번에 업로드 칸에 끌어다 놓기.
+   zip 그대로는 받지 않는다("Archive files are not supported"). 폴더째 넣으면 `index.html`이 한 단계 안으로 들어가므로 폴더 안의 내용을 넣는다.
+   - Progress Save: **CrazyGames Data 모듈(클라우드 저장)** 쪽을 고른다. 이 묶음은 클리어 기록·언어·음악 설정을 Data 모듈에만 저장한다.
+   - 언어: 처음에는 English로 시작하고, 시작 화면에서 한국어로 바꿀 수 있다 (고른 언어는 저장).
 3. 포털의 미리보기·테스트 도구에서 아래 신호가 순서대로 찍히는지 확인
    - 시작 화면: SDK 초기화
    - 스테이지 시작: `loadingStart` → (지도 불러오기) → `loadingStop`
@@ -50,14 +53,15 @@ bash tools/build_portal.sh crazygames
 
 ### 확인하지 못한 것
 
-이 작업을 한 환경에서는 CrazyGames 문서 사이트에 접속할 수 없었다.
-SDK 연동(`src/platform.js`)은 알려진 v3 방식(`window.CrazyGames.SDK`)으로 만들고, 가짜 SDK로 신호 순서와 광고 뒤 진행만 확인했다.
+SDK 연동(`src/platform.js`)은 CrazyGames 문서의 v3 방식(`window.CrazyGames.SDK`, `init()`, `environment`, `data`)과 맞췄고,
+실제 SDK 대신 가짜 SDK로 신호 순서, 광고 뒤 진행, Data 모듈 저장을 확인했다.
 제출 전에 위 3번의 테스트 도구로 꼭 확인할 것. SDK 호출은 모두 감싸 두어서 이름이 달라도 게임이 멈추지는 않는다 (그 신호만 빠짐).
 그 밖에 포털이 요구할 수 있는 것:
 
-- 저장: 지금은 브라우저 저장소(localStorage). 포털이 자체 저장(Data 모듈)을 요구하면 바꿔야 한다.
+- 저장: CrazyGames 묶음은 Data 모듈(`src/storage.js`), 그 밖에서는 브라우저 저장소(localStorage).
 - 외부 요청: 글꼴을 Google Fonts에서 받는다. 외부 요청을 막는 포털이면 글꼴 파일을 zip에 넣어야 한다.
-- 언어: 브라우저 언어를 따르고 시작 화면에서 바꿀 수 있다.
+- 언어: CrazyGames 묶음은 처음에 English, 그 밖에서는 브라우저 언어. 어디서든 시작 화면에서 바꿀 수 있다.
+  (CrazyGames 문서는 SDK의 사용자 언어를 따르라고 권하지만, 처음 언어는 English로 정했다.)
 
 ## 페이지 문구
 

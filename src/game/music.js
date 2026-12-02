@@ -1,6 +1,7 @@
 // 배경 음악: Web Audio로 직접 연주하는 짧은 반복곡 (파일 없음)
 // 메뉴곡은 느긋하게, 게임곡은 경쾌하게. 남은 시간이 30초 이하면 게임곡이 빨라진다.
 import { initAudio } from './audio.js';
+import { getItem, setItem } from '../storage.js';
 
 const MUTE_KEY = 'seoul-ddamukgi-music-off';
 const VOLUME = 0.45;
@@ -73,7 +74,12 @@ for (const song of Object.values(SONGS)) {
 let ctx = null, out = null, noise = null;
 let song = null, timer = null, step = 0, nextTime = 0, speed = 1;
 let muted = false;
-try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch {}
+
+// 저장된 음악 끄기 설정을 읽는다 (main.js가 저장소를 정한 뒤 한 번 부른다)
+export function loadMusicPref() {
+  muted = getItem(MUTE_KEY) === '1';
+  if (out) out.gain.value = muted ? 0 : VOLUME;
+}
 
 function setup() {
   ctx = initAudio();
@@ -188,7 +194,7 @@ export function isMusicMuted() {
 
 export function toggleMusic() {
   muted = !muted;
-  try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch {}
+  setItem(MUTE_KEY, muted ? '1' : '0');
   if (out) out.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.05);
   return muted;
 }
