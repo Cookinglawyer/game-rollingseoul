@@ -20,6 +20,10 @@ bash tools/build_portal.sh crazygames
 CrazyGames 표지(1920×1080, 800×1200, 800×800)는 게임 모델로 만든 그림이다 (CrazyGames 규칙: 게임 화면을 그대로 쓰지 말 것, 글자는 게임 제목만).
 다시 만들기: 저장소 맨 위에서 `python3 -m http.server 8765` 를 켜 두고 `node tools/cover/make_covers.js`
 
+CrazyGames 미리보기 영상: `docs/store/preview-1920x1080.mp4`(가로 16:9), `docs/store/preview-1080x1620.mp4`(세로 2:3).
+약 18초, 소리 없음, 표지 그림으로 시작해서 광화문(작은 공) → 명동(건물 먹기) → 잠실(롯데월드타워 앞 큰 공) 순서.
+다시 만들기: 같은 서버를 켜 두고 `node tools/video/record.js` (결과는 `dist/`에 생기므로 `docs/store/`로 옮긴다. 공은 간단한 봇이 몰아서 매번 조금씩 다르다)
+
 ## itch.io
 
 1. https://itch.io 가입 → 오른쪽 위 메뉴 → **Upload new project**
