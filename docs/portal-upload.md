@@ -17,6 +17,9 @@ bash tools/build_portal.sh crazygames
 
 이미지: `docs/store/` (표지 4가지 크기, 게임 화면 5장, 모두 영어 화면)
 
+CrazyGames 표지(1920×1080, 800×1200, 800×800)는 게임 모델로 만든 그림이다 (CrazyGames 규칙: 게임 화면을 그대로 쓰지 말 것, 글자는 게임 제목만).
+다시 만들기: 저장소 맨 위에서 `python3 -m http.server 8765` 를 켜 두고 `node tools/cover/make_covers.js`
+
 ## itch.io
 
 1. https://itch.io 가입 → 오른쪽 위 메뉴 → **Upload new project**

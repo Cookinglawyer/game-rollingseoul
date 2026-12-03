@@ -83,6 +83,7 @@ src/game/music.js     배경 음악: 메뉴곡·게임곡을 Web Audio로 직접
 vendor/               Three.js r170 (MIT)
 manifest.webmanifest  앱 설치 정보, sw.js 오프라인 저장, icons/ 앱 아이콘
 tools/build_portal.sh 포털 업로드용 zip (dist/seoul-itch.zip, dist/seoul-crazygames.zip)
+tools/cover/           포털 표지 그림 (게임 모델로 만든 장면 + 제목, make_covers.js로 docs/store/cover-*.jpg)
 tools/fetch_osm.py    OpenStreetMap → data/<구역>.json 변환
 tools/build_seoul.py  서울 전체(11스테이지): 나눠 받은 파일을 합쳐 data/seoul.json
 tools/fetch_terrain.py 지도에 실제 지형 높이 넣기 (AWS Terrain Tiles)

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cover</title>
+<!-- 포털 표지 그림 (tools/cover/make_covers.js가 크기별로 찍는다). 게임의 실제 모델로 만든 장면 + 게임 제목.
+     ?layout=landscape|portrait|square  -->
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink: #2b1a3d; --pink: #ff3d7f; --yellow: #ffe14d; --mint: #3ee0b5; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body { background: linear-gradient(#ff8fbf 0%, #ffb59a 45%, #ffd36e 75%); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .title {
+    position: absolute; display: flex; flex-direction: column; align-items: center;
+    font-family: 'Black Han Sans', sans-serif; line-height: 0.92;
+  }
+  .title span {
+    display: inline-block; color: var(--yellow);
+    -webkit-text-stroke: calc(var(--u) * 0.035) var(--ink); paint-order: stroke fill;
+    text-shadow: calc(var(--u) * 0.06) calc(var(--u) * 0.06) 0 var(--pink), calc(var(--u) * 0.06) calc(var(--u) * 0.06) 0 var(--ink);
+  }
+  .t1 { font-size: calc(var(--u) * 0.95); color: #fff !important; transform: rotate(-5deg); margin-bottom: calc(var(--u) * 0.06); }
+  .t2 { font-size: calc(var(--u) * 0.78); }
+  .t3 { font-size: calc(var(--u) * 1.12); color: var(--mint) !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="title"><span class="t1">SEOUL</span><span class="t2">EAT EVERY</span><span class="t3">BUILDING</span></div>
+<script type="module">
+import * as THREE from '../../vendor/three.module.min.js';
+import { PROP_TYPES } from '../../src/game/props.js';
+import { namsanTower } from '../../src/game/landmarks.js';
+import { CITY_LANDMARKS } from '../../src/game/citymarks.js';
+import { koreanBuilding, facadeMaterial } from '../../src/game/facades.js';
+
+const layout = new URLSearchParams(location.search).get('layout') || 'landscape';
+const W = innerWidth, H = innerHeight;
+
+// 구도: 공 위치·카메라·제목 자리 (크기별)
+const L = {
+  // lotte/namsan/sixty: 랜드마크 위치 [x, z] (공 기준 x)
+  landscape: { ball: [95, 0, 0], cam: [-120, 30, 270], look: [25, 115, -60], fov: 42, title: { left: '4%', top: '9%', u: H * 0.15 },
+    lotte: [1330, -900], namsan: [-760, -1500], sixty: [1900, -1700] },
+  portrait: { ball: [0, 0, 0], cam: [0, 26, 300], look: [0, 150, -60], fov: 52, title: { left: '50%', top: '4%', u: W * 0.17, center: true },
+    lotte: [420, -1000], namsan: [-520, -1300], sixty: [-330, -900] },
+  square: { ball: [0, 0, 0], cam: [0, 30, 290], look: [0, 135, -60], fov: 50, title: { left: '50%', top: '4%', u: W * 0.135, center: true },
+    lotte: [430, -1050], namsan: [-560, -1400], sixty: [-360, -950] },
+}[layout];
+
+const t = document.querySelector('.title');
+t.style.setProperty('--u', `${L.title.u}px`);
+t.style.left = L.title.left;
+t.style.top = L.title.top;
+if (L.title.center) t.style.transform = 'translateX(-50%)';
+
+// 같은 그림이 나오도록 고정 난수
+let seed = 20261203;
+const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#ffc79a', 1500, 3200);
+const camera = new THREE.PerspectiveCamera(L.fov, W / H, 1, 6000);
+camera.position.set(...L.cam);
+camera.lookAt(...L.look);
+
+scene.add(new THREE.HemisphereLight('#fff2e6', '#8a7a8a', 1.25));
+const sun = new THREE.DirectionalLight('#fff1dc', 2.6);
+sun.position.set(-300, 500, 260);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -400, right: 400, top: 400, bottom: -400, near: 10, far: 1500 });
+scene.add(sun);
+
+const vc = new THREE.MeshLambertMaterial({ vertexColors: true });
+const facades = await facadeMaterial();
+
+// 땅: 잔디 + 공 앞뒤로 뻗은 도로(차선)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshLambertMaterial({ color: '#7fd394' }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(150, 8000), new THREE.MeshLambertMaterial({ color: '#5b5c63' }));
+road.rotation.x = -Math.PI / 2;
+road.position.set(L.ball[0], 0.2, 0);
+road.receiveShadow = true;
+scene.add(road);
+for (let z = -3000; z < 600; z += 36) {
+  const dash = new THREE.Mesh(new THREE.PlaneGeometry(3, 16), new THREE.MeshBasicMaterial({ color: '#ffe14d' }));
+  dash.rotation.x = -Math.PI / 2;
+  dash.position.set(L.ball[0], 0.4, z);
+  scene.add(dash);
+}
+
+// 건물 하나 (게임의 한국 건물 외관)
+function building(w, d, h, bi, kind) {
+  const b = { p: [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], h, ...(kind ? { k: kind } : {}) };
+  const { mesh } = koreanBuilding(b, bi, facades);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+// 길 양옆 빌딩 숲 (멀수록 높게)
+let bi = 0;
+for (const side of [-1, 1]) {
+  for (let z = -160; z > -2400; z -= 70 + R() * 40) { // 공 뒤쪽에만 (앞을 가리지 않게)
+    const far = Math.min(1, -z / 2000);
+    const m = building(40 + R() * 30, 40 + R() * 30, 20 + R() * 40 + far * 140 * R(), bi++, R() < 0.3 ? 'apt' : undefined);
+    m.position.set(L.ball[0] + side * (120 + R() * 50), 0, z);
+    scene.add(m);
+  }
+}
+
+// 랜드마크: 롯데월드타워(가운데 뒤), 남산서울타워(언덕 위), 63빌딩
+const lm = (name, Lf, Df, h) => CITY_LANDMARKS.find((r) => r.test && r.test.test(name)).build(Lf, Df, { h, p: [[0, 0], [1, 0], [1, 1]] });
+const lotte = new THREE.Mesh(lm('롯데월드타워', 87, 79, 555).geom, vc);
+lotte.position.set(L.ball[0] + L.lotte[0], 0, L.lotte[1]);
+lotte.castShadow = true;
+scene.add(lotte);
+const hill = new THREE.Mesh(new THREE.SphereGeometry(260, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4fae6a' }));
+hill.scale.y = 0.45;
+hill.position.set(L.ball[0] + L.namsan[0], 0, L.namsan[1]);
+scene.add(hill);
+const namsan = new THREE.Mesh(namsanTower().geom, vc);
+namsan.scale.setScalar(1.3);
+namsan.position.set(L.ball[0] + L.namsan[0], 110, L.namsan[1]);
+scene.add(namsan);
+const sixty = new THREE.Mesh(lm('63빌딩', 74, 71, 252).geom, vc);
+sixty.position.set(L.ball[0] + L.sixty[0], 0, L.sixty[1]);
+sixty.rotation.y = -0.6;
+scene.add(sixty);
+
+// 주인공: 물건이 잔뜩 붙은 큰 공
+const BR = 70;
+const ball = new THREE.Group();
+ball.position.set(L.ball[0], BR, L.ball[2]);
+scene.add(ball);
+const core = new THREE.Mesh(new THREE.IcosahedronGeometry(BR * 0.86, 4), new THREE.MeshLambertMaterial({ color: '#ffe14d' }));
+core.castShadow = true;
+ball.add(core);
+
+// 공에 붙일 것들 (게임 소품을 크게 키워서): 택시·버스·차·사람·나무·라바콘·커피컵 …
+const pick = ['taxi', 'person-0', 'tree', 'bus', 'cup', 'person-2', 'car-w', 'cone', 'taxi', 'can-r', 'person-4', 'bus-g', 'milk', 'tree', 'car-k', 'bike', 'person-1', 'scooter-d', 'pigeon', 'taxi', 'sneaker', 'truck', 'person-3', 'hydrant'];
+const types = pick.map((id) => PROP_TYPES.find((p) => p.id === id)).filter(Boolean);
+// 작은 물건도 잘 보이게, 무엇이든 화면에서 비슷한 크기(약 20m)로
+const scaleFor = (tp) => Math.min(120, Math.max(3.4, 20 / tp.pick));
+const up = new THREE.Vector3(0, 1, 0);
+function stick(obj, dir, depth) {
+  obj.position.copy(dir).multiplyScalar(depth);
+  obj.quaternion.setFromUnitVectors(up, dir).multiply(new THREE.Quaternion().setFromAxisAngle(up, R() * Math.PI * 2));
+  obj.castShadow = true;
+  ball.add(obj);
+}
+// 피보나치 구면 배치로 고르게
+const N = 190;
+for (let i = 0; i < N; i++) {
+  const y = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+  const dir = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+  if (i % 14 === 4) {
+    // 작은 빌라·상가 건물도 통째로
+    const m = building(10 + R() * 6, 9 + R() * 5, 12 + R() * 10, 500 + i);
+    m.scale.setScalar(1.3);
+    stick(m, dir, BR * 0.72);
+    continue;
+  }
+  const tp = types[i % types.length];
+  tp.geom ||= tp.build();
+  const m = new THREE.Mesh(tp.geom, vc);
+  m.scale.setScalar(scaleFor(tp));
+  stick(m, dir, BR * 0.84);
+}
+ball.rotation.set(-0.35, 0.6, 0.15);
+
+// 공 앞에 아직 먹히지 않은 것들 (크기 비교용)
+for (const [id, x, z, s] of [['taxi', -40, 70, 6], ['bus', 45, 40, 5], ['person-1', -10, 110, 9], ['cone', 25, 120, 10], ['car-k', -55, -10, 6]]) {
+  const tp = PROP_TYPES.find((p) => p.id === id);
+  if (!tp) continue;
+  tp.geom ||= tp.build();
+  const m = new THREE.Mesh(tp.geom, vc);
+  m.scale.setScalar(s);
+  m.position.set(L.ball[0] + x, 0, L.ball[2] + z);
+  m.rotation.y = R() * Math.PI;
+  m.castShadow = true;
+  scene.add(m);
+}
+
+await document.fonts.ready;
+renderer.render(scene, camera);
+window.__done = true;
+</script>
+</body>
+</html>
