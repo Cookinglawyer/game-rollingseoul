@@ -88,7 +88,7 @@ Start as a tiny 10cm ball next to the statue of King Sejong. Coins, coffee cups,
 - Building names pop up as you roll by. Eat them before the clock runs out!
 - Korean / English, keyboard and touch controls
 
-Controls: W/↑ forward · S/↓ back · A D/← → turn · Esc pause · M music. On phones, touch and drag.
+Controls: W/↑ forward · S/↓ back · A D/← → turn · P pause · M music. On phones, touch and drag.
 
 Map data © OpenStreetMap contributors (ODbL).
 
@@ -103,6 +103,6 @@ Map data © OpenStreetMap contributors (ODbL).
 - 지나가는 건물 이름이 말풍선으로 뜹니다. 시간 안에 다 먹어 치우세요!
 - 한국어 / English, 키보드·터치 조작
 
-조작: W/↑ 앞으로 · S/↓ 뒤로 · A D/← → 방향 전환 · Esc 일시정지 · M 음악. 휴대폰은 화면을 누른 채 드래그.
+조작: W/↑ 앞으로 · S/↓ 뒤로 · A D/← → 방향 전환 · P 일시정지 · M 음악. 휴대폰은 화면을 누른 채 드래그.
 
 지도 데이터 © OpenStreetMap contributors (ODbL).

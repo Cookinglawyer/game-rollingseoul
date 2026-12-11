@@ -2,7 +2,8 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { PROP_TYPES, canPick } from './props.js';
 import { World, loadMap, emptyMap } from './world.js';
 import { Input } from './input.js';
-import { initAudio, popSound, bonkSound, fanfare, tick } from './audio.js';
+import { initAudio, popSound, bonkSound, fanfare, tick, chime } from './audio.js';
+import { Bursts } from './fx.js';
 import { playMusic, stopMusic, setMusicSpeed, duckMusic } from './music.js';
 import { Player } from './player.js';
 import { facadeMaterial } from './facades.js';
@@ -14,6 +15,8 @@ import { loadingStart, loadingStop, setPlaying } from '../platform.js';
 const GROWTH = 2.6;
 const BUILDING_GROWTH = 0.8; // 건물은 덩치가 커서 따로 낮춘다
 const GIANT_GROWTH = 3; // 서울 전체 스테이지
+// 공 크기가 이 값(m)을 넘을 때마다 축하 알림
+const MILESTONES = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 const MAX_STUCK = 700;
 // 공 속(core)은 겉보기 반지름보다 작게 그린다. 최근에 붙은 물건 층이 표면을 덮는다.
 const CORE_RATIO = 0.7;
@@ -145,6 +148,10 @@ export class Game {
     this.setupBall();
     this.player = new Player();
     this.scene.add(this.player.group);
+    this.fx = new Bursts(this.scene);
+    this.gulp = 0; // 먹은 순간 공이 살짝 부풀었다 돌아오는 정도
+    this.shake = 0; // 건물을 먹을 때 화면 흔들림
+    this.milestone = MILESTONES.findIndex((m) => m > this.diameter * 1.01);
     this.setupHud();
 
     this.input = new Input(this.$('#touch-layer'), this.$('#stick'), this.$('#stick-knob'));
@@ -446,6 +453,8 @@ export class Game {
     this.r = this.diameter / 2;
     popSound(0.9);
     bonkSound();
+    this.eatFx(b.x, Math.min(b.base + b.h / 2, c.y), b.z, 26, 1);
+    this.shake = Math.min(1, this.shake + 0.35);
     this.feed(`+ ${buildingName(b) || t('game.building')}`);
     this.trimStuck();
     this.checkUnlocks();
@@ -462,14 +471,38 @@ export class Game {
     mesh.castShadow = it.type.h > 0.05;
     this.stickToBall(mesh, new THREE.Vector3(it.x - c.x, Math.min(this.world.groundAt(it.x, it.z) + it.type.h / 2, c.y) - c.y, it.z - c.z), it.rot, it.type.pick);
 
-    // 성장
-    this.diameter = Math.cbrt(this.diameter ** 3 + GROWTH * it.type.pick ** 3);
+    // 성장 (아주 작을 때는 더 빨리: 첫 1분이 지루하지 않게. 3m부터는 원래대로)
+    const early = 1 + 2 * Math.max(0, Math.min(1, (3 - this.diameter) / 2.5));
+    this.diameter = Math.cbrt(this.diameter ** 3 + GROWTH * early * it.type.pick ** 3);
     this.r = this.diameter / 2;
 
     popSound(it.type.pick / this.diameter);
+    this.eatFx(it.x, c.y, it.z, 6 + Math.round(10 * Math.min(1, it.type.pick / this.diameter)), it.type.pick / this.diameter);
     this.feed(`+ ${propName(it.type)}`);
     this.trimStuck();
     this.checkUnlocks();
+  }
+
+  // 먹은 자리에서 반짝이가 튀고, 공이 살짝 부풀고, 크기 숫자가 통통 튄다. 크기 기준을 넘으면 축하.
+  eatFx(x, y, z, n, rel) {
+    const c = this.ball.position;
+    // 공 쪽으로 조금 당긴 자리 (공 표면 근처)
+    const k = Math.min(1, this.r / Math.max(1e-6, Math.hypot(x - c.x, z - c.z)));
+    this.fx.spawn(x + (c.x - x) * (1 - k), y, z + (c.z - z) * (1 - k), n, this.r * 2.2);
+    this.gulp = Math.min(1, this.gulp + 0.2 + rel * 0.6);
+    const size = this.$('#hud-size');
+    size.classList.remove('bump');
+    void size.offsetWidth;
+    size.classList.add('bump');
+    if (this.milestone >= 0 && this.diameter >= MILESTONES[this.milestone]) {
+      const m = MILESTONES[this.milestone];
+      while (this.milestone >= 0 && this.diameter >= MILESTONES[this.milestone]) this.milestone = this.milestone + 1 < MILESTONES.length ? this.milestone + 1 : -1;
+      if (this.diameter < this.goal) {
+        this.banner(t('game.milestone', { size: m < 1 ? `${Math.round(m * 100)}cm` : `${m}m` }));
+        this.fx.spawn(c.x, c.y + this.r, c.z, 40, this.r * 3);
+        chime();
+      }
+    }
   }
 
   // 닿은 방향(공 중심 기준, 월드 좌표)으로 지금 표면에 붙인다.
@@ -564,6 +597,7 @@ export class Game {
       setMusicSpeed(this.timeLeft <= 30 ? 1.15 : 1);
     }
 
+    this.updateHint(dt, playing);
     this.moveBall(playing ? dt : 0, dt);
     this.updateMovers(dt);
     this.collide();
@@ -571,10 +605,25 @@ export class Game {
     const pg = this.player.group.position;
     pg.y = this.world.groundAt(pg.x, pg.z);
     this.updateCamera(dt);
+    this.fx.update(dt, Math.max(0.02, this.drawR * 0.2), Math.max(3, this.r * 9));
+    this.gulp *= Math.exp(-dt * 7);
+    this.ball.scale.setScalar(1 + 0.1 * this.gulp);
     this.updateHud(dt);
 
     if (this.running && this.diameter >= this.goal) this.finish(true);
     else if (this.running && this.timeLeft <= 0) this.finish(false);
+  }
+
+  // 움직이기 시작하고 2초 뒤 (또는 15초가 지나면) 안내를 걷는다
+  updateHint(dt, playing) {
+    const hint = this.$('#hint');
+    if (hint.hidden || hint.classList.contains('out')) return;
+    if (playing) this.hintTime += dt;
+    if (this.hintMoved === undefined && playing && (this.input.forward || this.input.turn)) this.hintMoved = this.hintTime;
+    if ((this.hintMoved !== undefined && this.hintTime - this.hintMoved > 2) || this.hintTime > 15) {
+      hint.classList.add('out');
+      setTimeout(() => { hint.hidden = true; }, 600);
+    }
   }
 
   moveBall(dt, rawDt) {
@@ -764,8 +813,9 @@ export class Game {
     this.camYaw += diff * (1 - Math.exp(-dt * 4));
     // 처음엔 공 뒤에서 미는 캐릭터까지 보이고, 공이 커지면 캐릭터는 공에 가려진다
     const r = this.drawR;
-    const dist = r * 4.6 + 0.4;
-    const height = r * 2.6 + 0.22;
+    // 작을 때는 캐릭터 머리 너머로 공이 보이게 조금 높이, 조금 멀리
+    const dist = r * 4.6 + 0.55;
+    const height = r * 2.6 + 0.36;
     const c = this.ball.position;
     const cam = this.camera.position;
     const floor = c.y - this.drawR; // 공 밑 땅 높이
@@ -784,6 +834,13 @@ export class Game {
     this.camera.far = Math.max(3000, (500 + r * 120) * 1.05); // 안개 끝까지
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(c.x, c.y + r * 0.4, c.z);
+    // 건물을 먹으면 잠깐 흔들림
+    if (this.shake > 0.01) {
+      const a = this.shake * r * 0.025;
+      this.camera.position.x += (Math.random() - 0.5) * a;
+      this.camera.position.y += (Math.random() - 0.5) * a;
+      this.shake *= Math.exp(-dt * 9);
+    }
 
     // 그림자는 공 주변만 고해상도로
     const ext = Math.max(4, r * 14);
@@ -846,6 +903,12 @@ export class Game {
 
   // ---------- HUD ----------
   setupHud() {
+    // 조작 안내: 첫 스테이지는 늘, 다른 스테이지는 처음 한 번 (움직이기 시작하면 사라짐)
+    const hint = this.$('#hint');
+    hint.classList.remove('out');
+    hint.hidden = !(this.stage.no === 1 || !Game.hintShown);
+    Game.hintShown = true;
+    this.hintTime = 0;
     this.$('#hud-stage').textContent = stageText(this.stage, 'name');
     this.$('#hud-placeholder').hidden = !this.mapData.placeholder;
     this.$('#hud-goal').textContent = formatSize(this.goal);
@@ -976,6 +1039,7 @@ export class Game {
 
   finish(win) {
     this.running = false;
+    this.$('#hint').hidden = true;
     setPlaying(false);
     stopMusic();
     fanfare(win);

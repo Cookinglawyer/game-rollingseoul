@@ -67,3 +67,9 @@ export function fanfare(win) {
 export function tick() {
   tone(1200, 0.05, 'square', 0.05);
 }
+
+// 크기 기준을 넘었을 때: 올라가는 반짝 소리
+export function chime() {
+  if (!ctx) return;
+  [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'sine', 0.1), i * 70));
+}

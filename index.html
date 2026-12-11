@@ -66,7 +66,7 @@
         <button id="btn-back-stages" class="btn-ghost" data-i18n="brief.back">← 스테이지 목록</button>
         <button id="btn-play" class="btn-start small" data-i18n="brief.play">굴리기 시작!</button>
       </div>
-      <p class="brief-controls" data-i18n-html="brief.controls">조작: <b>W/↑</b> 앞으로 · <b>S/↓</b> 뒤로 · <b>A D/← →</b> 방향 전환 · <b>Esc</b> 일시정지 · <b>M</b> 음악 켜기/끄기<br />휴대폰: 화면을 누른 채 드래그</p>
+      <p class="brief-controls" data-i18n-html="brief.controls">조작: <b>W/↑</b> 앞으로 · <b>S/↓</b> 뒤로 · <b>A D/← →</b> 방향 전환 · <b>P</b> 일시정지 · <b>M</b> 음악 켜기/끄기<br />휴대폰: 화면을 누른 채 드래그</p>
       <p class="toast" id="toast"></p>
     </div>
   </section>
@@ -100,6 +100,15 @@
     <div id="feed" class="feed"></div>
     <div id="banner" class="banner" hidden></div>
     <div id="countdown" class="countdown" hidden>READY</div>
+    <div id="hint" class="hint" hidden>
+      <div class="hint-keys">
+        <span class="keys"><kbd class="k-up">W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        <span class="hint-or">/</span>
+        <span class="keys"><kbd class="k-up">↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+      </div>
+      <div class="hint-touch"><span class="finger">👆</span><span data-i18n="hint.drag">누른 채 드래그</span></div>
+      <p data-i18n="hint.goal">공보다 작은 건 다 붙는다! 붙일수록 커진다</p>
+    </div>
     <canvas id="minimap" class="minimap"></canvas>
     <p class="attribution" data-i18n="map.attribution">지도 데이터 © OpenStreetMap contributors</p>
 
@@ -125,8 +134,9 @@
         </dl>
         <p class="result-note" id="result-note"></p>
         <div class="panel-actions">
+          <button id="btn-list" class="btn-ghost" data-i18n="result.next">스테이지 목록</button>
           <button id="btn-retry" class="btn-ghost" data-i18n="result.retry">다시 하기</button>
-          <button id="btn-next" class="btn-start small" data-i18n="result.next">스테이지 목록</button>
+          <button id="btn-next" class="btn-start small" data-i18n="result.nextStage" hidden>다음 스테이지 ▶</button>
         </div>
       </div>
     </div>

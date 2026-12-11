@@ -72,6 +72,7 @@ function renderStages() {
     const card = document.createElement('button');
     card.className = 'stage-card' + (unlocked ? '' : ' locked') + (stage.final ? ' final' : '');
     card.disabled = !unlocked;
+    if (!unlocked) card.dataset.locked = t('stages.locked');
     card.innerHTML = `
       <span class="no">${stageNo(stage)}</span>
       <span class="name">${stageText(stage, 'name')}</span>
@@ -109,7 +110,12 @@ function openBriefing(stage) {
 }
 
 // ---------- 이벤트 ----------
+// 처음 온 사람은 START 한 번으로 바로 첫 스테이지 (포털 규칙: 게임까지 클릭 1번). 한 판이라도 깼으면 스테이지 목록.
 document.getElementById('btn-start').addEventListener('click', () => {
+  if (!Object.keys(save.cleared).length && STAGES[0].map) {
+    startGame(STAGES[0]);
+    return;
+  }
   renderStages();
   show('screen-stages');
 });
@@ -167,11 +173,16 @@ function showResult(stage, res) {
     writeSave();
     const next = STAGES[STAGES.indexOf(stage) + 1];
     $g('result-note').textContent = (best && prev ? t('result.best') : '') + (next ? t('result.unlocked', { name: stageText(next, 'name') }) : '');
+    nextStage = next?.map ? next : null;
   } else {
+    nextStage = null;
     $g('result-note').textContent = t('result.short', { goal: formatBall(res.goal), left: formatBall(res.goal - res.size) });
   }
+  $g('btn-next').hidden = !nextStage;
   $g('result').hidden = false;
+  ($g(nextStage ? 'btn-next' : 'btn-retry')).focus();
 }
+let nextStage = null;
 
 function togglePause(p) {
   if (!game || !game.running) return;
@@ -193,7 +204,8 @@ async function afterResult(next) {
   next();
 }
 $g('btn-retry').addEventListener('click', () => afterResult(() => startGame(game.stage)));
-$g('btn-next').addEventListener('click', () => afterResult(leaveGame));
+$g('btn-list').addEventListener('click', () => afterResult(leaveGame));
+$g('btn-next').addEventListener('click', () => { const s = nextStage; afterResult(() => startGame(s)); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) togglePause(true);
 });
@@ -234,7 +246,7 @@ onLangChange(syncLang);
 syncLang();
 
 window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'm' && !e.repeat) {
+  if (e.code === 'KeyM' && !e.repeat) {
     toggleMusic();
     syncMusicButtons();
   }
@@ -242,7 +254,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     document.getElementById('btn-start').click();
   } else if (current?.id === 'screen-game') {
-    if (e.key === 'Escape' || e.key.toLowerCase() === 'p') togglePause(!game?.paused);
+    if (e.key === 'Escape' || e.code === 'KeyP') togglePause(!game?.paused);
   } else if (e.key === 'Escape') {
     if (current?.id === 'screen-briefing') document.getElementById('btn-back-stages').click();
     else if (current?.id === 'screen-stages') show('screen-title');

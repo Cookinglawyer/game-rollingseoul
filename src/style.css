@@ -6,7 +6,7 @@
   --yellow: #ffe14d;
   --mint: #3ee0b5;
   --card: rgba(255, 255, 255, 0.92);
-  --locked: rgba(60, 40, 80, 0.82);
+  --locked: rgba(60, 40, 80, 0.94);
 }
 
 * { box-sizing: border-box; }
@@ -259,7 +259,7 @@ html[lang='en'] .game-title .t3 { font-size: clamp(50px, 12.5vw, 150px); }
 
 .stage-card.locked { cursor: not-allowed; filter: grayscale(0.9); }
 .stage-card.locked::after {
-  content: '🔒\A이전 스테이지 클리어 필요';
+  content: '🔒\A' attr(data-locked);
   white-space: pre;
   line-height: 1.8;
   font-size: 15px;
@@ -308,6 +308,20 @@ html[lang='en'] .game-title .t3 { font-size: clamp(50px, 12.5vw, 150px); }
 .brief-targets { font-size: 14px; }
 .brief-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
 .toast { min-height: 1.4em; margin: 14px 0 0; font-weight: 700; color: var(--pink); }
+
+/* 작은 창(포털 기본 907×510 등): 브리핑 카드가 잘리지 않게 줄이기 */
+@media (max-height: 640px) {
+  #screen-briefing { overflow-y: auto; align-items: flex-start; }
+  .briefing { padding: 14px 20px; margin: auto; }
+  .briefing h2 { font-size: 30px; }
+  .brief-desc { margin: 6px 0; line-height: 1.4; font-size: 14px; }
+  .brief-stats { gap: 8px; }
+  .brief-stats div { padding: 5px 4px; }
+  .brief-stats dd { font-size: 18px; }
+  .brief-targets { margin: 6px 0; font-size: 13px; }
+  .brief-actions { margin-top: 10px; }
+  .brief-controls { margin: 6px 0 0; font-size: 12px; }
+}
 
 @media (max-width: 480px) {
   .stage-header { flex-wrap: wrap; }
@@ -583,3 +597,42 @@ body:has(#screen-game.active) .btn-music-menu { display: none; }
   border-bottom: 0;
 }
 .bld-label.edible { color: #fff; background: var(--pink); }
+
+/* 처음 몇 초 조작 안내 (움직이기 시작하면 사라짐) */
+.hint {
+  position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 14px 22px; max-width: calc(100% - 32px);
+  background: rgba(43, 26, 61, 0.78); color: #fff; border-radius: 18px;
+  pointer-events: none; text-align: center; transition: opacity 0.5s;
+}
+.hint.out { opacity: 0; }
+.hint p { margin: 0; font-weight: 800; font-size: clamp(14px, 2.2vw, 19px); }
+.hint-keys { display: flex; align-items: center; gap: 14px; }
+.hint-or { opacity: 0.6; font-weight: 900; }
+.hint .keys { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: 34px 34px; gap: 4px; }
+.hint .keys .k-up { grid-column: 2; grid-row: 1; }
+.hint .keys kbd:not(.k-up) { grid-row: 2; }
+.hint kbd {
+  display: grid; place-items: center; font-family: inherit; font-weight: 900; font-size: 16px; line-height: 1;
+  color: var(--ink); background: #fff; border-radius: 7px; box-shadow: 0 3px 0 #b9a9c9;
+  animation: keyPress 1.6s infinite;
+}
+.hint .keys kbd:not(.k-up) { animation: none; }
+@keyframes keyPress { 0%, 60%, 100% { transform: none; box-shadow: 0 3px 0 #b9a9c9; } 30% { transform: translateY(3px); box-shadow: 0 0 0 #b9a9c9; background: var(--yellow); } }
+.hint-touch { display: none; align-items: center; gap: 10px; font-weight: 900; font-size: 18px; }
+.hint-touch .finger { font-size: 30px; animation: drag 1.6s ease-in-out infinite; }
+@keyframes drag { 0%, 100% { transform: translateY(8px); } 50% { transform: translateY(-14px); } }
+@media (pointer: coarse) {
+  .hint-keys { display: none; }
+  .hint-touch { display: flex; }
+}
+
+/* 먹을 때마다 공 크기 숫자가 통통 */
+#hud-size.bump { animation: sizeBump 0.25s ease-out; }
+@keyframes sizeBump { 40% { transform: scale(1.1); } }
+#hud-size { display: inline-block; transform-origin: left center; }
+
+@media (max-height: 640px) {
+  .banner { top: 24%; font-size: 20px; padding: 6px 16px; }
+}

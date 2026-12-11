@@ -1,4 +1,5 @@
 // 키보드(WASD/방향키) + 터치 조이스틱
+// 키는 글자(e.key)가 아니라 자리(e.code)로 본다: 프랑스 AZERTY 키보드에서도 같은 자리의 ZQSD로 움직이게
 // forward: -1~1 (앞/뒤), turn: -1~1 (왼쪽/오른쪽 회전)
 export class Input {
   constructor(touchLayer, stickEl, knobEl) {
@@ -10,10 +11,11 @@ export class Input {
     this.knobEl = knobEl;
 
     this._down = (e) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-      this.keys.add(e.key.toLowerCase());
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      this.keys.add(e.code);
+      this.touched = true;
     };
-    this._up = (e) => this.keys.delete(e.key.toLowerCase());
+    this._up = (e) => this.keys.delete(e.code);
     this._blur = () => this.keys.clear();
     window.addEventListener('keydown', this._down);
     window.addEventListener('keyup', this._up);
@@ -22,6 +24,7 @@ export class Input {
     const R = 60;
     touchLayer.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.touched = true;
       this.touch = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
       touchLayer.setPointerCapture(e.pointerId);
       stickEl.style.left = `${e.clientX}px`;
@@ -50,10 +53,10 @@ export class Input {
   update() {
     const k = this.keys;
     let f = 0, t = 0;
-    if (k.has('w') || k.has('arrowup')) f += 1;
-    if (k.has('s') || k.has('arrowdown')) f -= 1;
-    if (k.has('a') || k.has('arrowleft')) t += 1;
-    if (k.has('d') || k.has('arrowright')) t -= 1;
+    if (k.has('KeyW') || k.has('ArrowUp')) f += 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) f -= 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) t += 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) t -= 1;
     if (this.touch) {
       f = -this.touch.dy;
       t = -this.touch.dx;
