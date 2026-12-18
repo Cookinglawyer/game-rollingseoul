@@ -1,7 +1,7 @@
 // 앱 설치·오프라인용 서비스 워커
 // 항상 네트워크를 먼저 쓰고(새 버전이 바로 보이게), 안 될 때만 저장해 둔 파일을 쓴다.
 // 지도 파일은 한 번 플레이한 스테이지만 저장된다.
-const CACHE = 'seoul-ddamukgi-v6';
+const CACHE = 'seoul-ddamukgi-v7';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'src/style.css', 'src/main.js', 'src/stages.js', 'src/i18n.js', 'src/platform.js', 'src/storage.js',
   'src/game/Game.js', 'src/game/audio.js', 'src/game/music.js', 'src/game/facades.js', 'src/game/input.js',

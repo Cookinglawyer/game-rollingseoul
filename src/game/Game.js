@@ -384,6 +384,9 @@ export class Game {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
       mesh.frustumCulled = false;
+      mesh.userData.items = placed;
+      mesh.userData.type = type;
+      for (const it of placed) it.slot = it.idx;
       this.scene.add(mesh);
       this.meshes.push(mesh);
       this.items.push(...placed);
@@ -391,13 +394,41 @@ export class Game {
     this.movers = this.items.filter((it) => it.type.move);
   }
 
+  // 화면에 몇 픽셀도 안 될 만큼 먼 소품은 그리지 않는다 (그림자 포함).
+  // 종류마다 보이는 것만 앞쪽 칸에 모아 mesh.count로 그릴 개수를 줄인다. 0.25초마다.
+  cullProps() {
+    const cam = this.camera.position;
+    const fogFar = this.scene.fog.far;
+    // 크기 1m 물건이 약 3픽셀이 되는 거리 (그보다 작게 보이면 안 그림)
+    const perMeter = this.root.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 3);
+    for (const mesh of this.meshes) {
+      const { items, type } = mesh.userData;
+      const maxD = Math.min(fogFar, Math.max(type.pick, type.h || 0) * perMeter);
+      const max2 = maxD * maxD;
+      let k = 0;
+      for (const it of items) {
+        it.slot = -1;
+        if (!it.alive) continue;
+        const dx = it.x - cam.x, dz = it.z - cam.z;
+        if (dx * dx + dz * dz > max2) continue;
+        it.slot = k++;
+        this.setInstance(it);
+      }
+      mesh.count = k;
+      mesh.visible = k > 0;
+      // 공에 비해 아주 작은 것은 그림자를 그리지 않는다 (그림자 범위가 공 크기에 맞춰 넓어지므로 안 보임)
+      mesh.castShadow = type.h > 0.05 && type.pick > this.r * 0.04;
+    }
+  }
+
   setInstance(it, scale = 1) {
+    if (it.slot < 0) return;
     const m4 = this._m4 ||= new THREE.Matrix4();
     const q = this._q ||= new THREE.Quaternion();
     const up = this._up ||= new THREE.Vector3(0, 1, 0);
     q.setFromAxisAngle(up, it.rot);
     m4.compose(new THREE.Vector3(it.x, this.world.groundAt(it.x, it.z) + (it.hop || 0), it.z), q, new THREE.Vector3(scale, scale, scale));
-    it.mesh.setMatrixAt(it.idx, m4);
+    it.mesh.setMatrixAt(it.slot, m4);
     it.mesh.instanceMatrix.needsUpdate = true;
   }
 
@@ -444,8 +475,7 @@ export class Game {
     if (b.inPlay) this.bEaten++;
     this.eaten++;
     const c = this.ball.position;
-    const mesh = b.mesh;
-    this.world.group.remove(mesh);
+    const mesh = this.world.takeBuildingMesh(b);
     // 건물은 공보다 크게 삐져나와 화면을 가리지 않도록 조금 줄여서 붙인다
     mesh.scale.setScalar(0.8);
     this.stickToBall(mesh, new THREE.Vector3(b.x - c.x, Math.min(b.base + b.h / 2, c.y) - c.y, b.z - c.z), 0, b.pick * 0.8);
@@ -608,6 +638,11 @@ export class Game {
     const pg = this.player.group.position;
     pg.y = this.world.groundAt(pg.x, pg.z);
     this.updateCamera(dt);
+    this._cullT = (this._cullT ?? 0) - dt;
+    if (this._cullT <= 0) {
+      this._cullT = 0.25;
+      this.cullProps();
+    }
     this.fx.update(dt, Math.max(0.02, this.drawR * 0.14), Math.max(3, this.r * 9));
     this.gulp *= Math.exp(-dt * 7);
     this.ball.scale.setScalar(1 + 0.1 * this.gulp);

@@ -235,7 +235,13 @@ function ribbon(pts, w, y = 0) {
     if (len < 0.01) continue;
     const nx = (-(bz - az) / len) * w / 2, nz = ((bx - ax) / len) * w / 2;
     pos.push(ax + nx, y, az + nz, bx - nx, y, bz - nz, bx + nx, y, bz + nz, ax + nx, y, az + nz, ax - nx, y, az - nz, bx - nx, y, bz - nz);
-    // 이음새를 메우는 원판
+    // 이음새를 메우는 원판: 꺾이는 곳과 끝에만 (곧게 이어지면 틈이 없고, 아주 가는 선은 틈이 안 보인다)
+    if (w < 1) continue;
+    if (i + 2 < pts.length) {
+      const [cx, cn] = pts[i + 2];
+      const d1 = Math.atan2(bz - az, bx - ax), d2 = Math.atan2(-cn - bz, cx - bx);
+      if (Math.abs(Math.atan2(Math.sin(d2 - d1), Math.cos(d2 - d1))) < 0.12) continue;
+    }
     for (let s = 0; s < 8; s++) {
       const t0 = (s / 8) * Math.PI * 2, t1 = ((s + 1) / 8) * Math.PI * 2, r = w / 2;
       pos.push(bx, y, bz, bx + Math.cos(t1) * r, y, bz + Math.sin(t1) * r, bx + Math.cos(t0) * r, y, bz + Math.sin(t0) * r);
@@ -455,6 +461,7 @@ export class World {
       }
       const { mesh, cx, cz, ext, h } = koreanBuilding(b, bi, facades);
       this.addBuilding({ pts: b.p, h, name: b.n || '', nameEn: b.ne || '', mesh, x: cx, z: cz, ext, kind: b.k });
+      this.buildings[this.buildings.length - 1].src = [b, bi];
     });
 
     // 지도에 없는 동상들 (지도 데이터에 같은 이름 지점이 있으면 그 위치로)
@@ -484,6 +491,8 @@ export class World {
         this.addBuilding({ pts, h, name: st.name, nameEn: st.nameEn || '', mesh, x: e, z: -n, ext: Math.max(w, d), landmark: true });
       }
     }
+    this.facades = facades;
+    this.batchBuildings(facades.material);
     this.group.add(this.buildContactShadows(map.giant ? 3 : 1));
     this._segs = [];
   }
@@ -535,6 +544,40 @@ export class World {
     m.frustumCulled = false;
     this.aoMesh = m;
     return m;
+  }
+
+  // 보통 건물은 전부 BatchedMesh 하나로 그린다 (건물마다 그리기 호출을 따로 하면 수천 번이라 느리다).
+  // 각 건물의 메시는 버리고, 먹을 때 같은 모양을 다시 만들어 공에 붙인다 (takeBuildingMesh).
+  batchBuildings(material) {
+    const list = this.buildings.filter((b) => b.src && b.mesh.material === material);
+    if (!list.length) return;
+    let verts = 0;
+    for (const b of list) verts += b.mesh.geometry.attributes.position.count;
+    const batch = new THREE.BatchedMesh(list.length, verts, 0, material);
+    for (const b of list) {
+      const id = batch.addGeometry(b.mesh.geometry);
+      b.batchId = batch.addInstance(id);
+      b.mesh.updateMatrix();
+      batch.setMatrixAt(b.batchId, b.mesh.matrix);
+      this.group.remove(b.mesh);
+      b.mesh.geometry.dispose();
+      b.mesh = null;
+    }
+    batch.castShadow = batch.receiveShadow = true;
+    this.batch = batch;
+    this.group.add(batch);
+  }
+
+  // 먹힌 건물: 땅에서 지우고, 공에 붙일 메시를 돌려준다
+  takeBuildingMesh(b) {
+    if (b.batchId === undefined) {
+      this.group.remove(b.mesh);
+      return b.mesh;
+    }
+    this.batch.setVisibleAt(b.batchId, false);
+    const { mesh } = koreanBuilding(b.src[0], b.src[1], this.facades);
+    mesh.position.y = b.base;
+    return mesh;
   }
 
   // 먹힌 건물의 그림자 띠 지우기
