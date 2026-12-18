@@ -5,15 +5,15 @@ import * as THREE from '../../vendor/three.module.min.js';
 // zenith: 머리 위, horizon: 지평선(= 안개 색), cover: 구름 양(0~1), sun: 햇빛 세기, hemi: 하늘빛 세기
 // elev: 해 높이(도), az: 해 방향(도, 0 = 북쪽에서 시계 방향)
 export const WEATHERS = [
-  { id: 'clear', name: '맑음', zenith: '#1f5fb8', horizon: '#a8c6e2', cover: 0.18, sun: 2.8, sunColor: '#fff1dc', hemi: 1.1, elev: 42, az: 200 },
-  { id: 'partly', name: '구름 조금', zenith: '#2c66b3', horizon: '#b2cbe0', cover: 0.45, sun: 2.5, sunColor: '#fff1dc', hemi: 1.15, elev: 38, az: 150 },
-  { id: 'overcast', name: '흐림', zenith: '#7d8a98', horizon: '#bcc4cb', cover: 0.92, sun: 1.1, sunColor: '#e9ecef', hemi: 1.5, elev: 50, az: 180 },
+  { id: 'clear', name: '맑음', zenith: '#2a6fcc', horizon: '#b8d4ee', cover: 0.18, sun: 2.8, sunColor: '#fff1dc', hemi: 1.1, elev: 42, az: 200 },
+  { id: 'partly', name: '구름 조금', zenith: '#3171c4', horizon: '#bcd3ea', cover: 0.45, sun: 2.5, sunColor: '#fff1dc', hemi: 1.15, elev: 38, az: 150 },
+  { id: 'overcast', name: '흐림', zenith: '#8494a6', horizon: '#c6ced6', cover: 0.85, sun: 1.4, sunColor: '#e9ecef', hemi: 1.5, elev: 50, az: 180 },
   { id: 'sunset', name: '노을', zenith: '#2b4f8c', horizon: '#eab48a', cover: 0.35, sun: 2.2, sunColor: '#ffb57a', hemi: 0.95, elev: 12, az: 250 },
 ];
 
 export function pickWeather(rand = Math.random) {
   // 맑은 날이 가장 자주
-  const w = [0.35, 0.35, 0.15, 0.15];
+  const w = [0.4, 0.37, 0.08, 0.15];
   let r = rand();
   for (let i = 0; i < WEATHERS.length; i++) if ((r -= w[i]) < 0) return WEATHERS[i];
   return WEATHERS[0];

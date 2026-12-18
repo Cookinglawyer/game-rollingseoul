@@ -9,10 +9,10 @@ const ROAD_COLOR = '#55565c'; // 미니맵 도로색
 const BLD_CELL = 32; // 건물 위치 색인 칸 크기(m)
 const EMPTY = [];
 const AREA_COLORS = {
-  plaza: '#bdb6a8',
-  grass: '#6f8a55',
-  park: '#73905a',
-  water: '#6d8fa3',
+  plaza: '#cdc4b2',
+  grass: '#78a05a',
+  park: '#7ba85f',
+  water: '#5f97b8',
 };
 
 export async function loadMap(url) {
@@ -203,16 +203,18 @@ function speckle(g, w, h, n, alpha) {
 // 보도블록 (한 장 = 2.5m)
 function sidewalkTexture() {
   return canvasTexture(256, 256, (g) => {
-    g.fillStyle = '#a9a398';
+    // 줄눈 + 엇갈려 깐 블록, 몇 장은 붉은·짙은 블록 (서울 보도처럼)
+    g.fillStyle = '#9d968a';
     g.fillRect(0, 0, 256, 256);
     let seed = 6;
     const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let y = 0; y < 256; y += 32) for (let x = 0; x < 256; x += 64) {
-      const v = 160 + r() * 18;
-      g.fillStyle = `rgb(${v},${v - 5},${v - 14})`;
-      g.fillRect(x + 1, y + 1, 62, 30);
+    for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < 256; x += 64) {
+      const v = 178 + r() * 20, k = r();
+      g.fillStyle = k < 0.04 ? `rgb(${v - 12},${v - 42},${v - 46})` : k < 0.1 ? `rgb(${v - 22},${v - 23},${v - 24})` : `rgb(${v},${v - 6},${v - 16})`;
+      g.fillRect(x + 1.5, y + 1.5, 61, 29);
+      if (x < 0) { g.fillRect(x + 257.5, y + 1.5, 61, 29); }
     }
-    speckle(g, 256, 256, 1500, 0.07);
+    speckle(g, 256, 256, 1500, 0.06);
   });
 }
 
@@ -482,7 +484,65 @@ export class World {
         this.addBuilding({ pts, h, name: st.name, nameEn: st.nameEn || '', mesh, x: e, z: -n, ext: Math.max(w, d), landmark: true });
       }
     }
+    this.group.add(this.buildContactShadows(map.giant ? 3 : 1));
     this._segs = [];
+  }
+
+  // 건물 둘레 땅에 번지는 옅은 그림자 띠 (주변 가림 그림자). 전부 합쳐 메시 하나로 그린다.
+  // scale: 서울 전체처럼 멀리서 보는 지도는 띠를 넓게
+  buildContactShadows(scale) {
+    const pos = [], col = [];
+    for (const b of this.buildings) {
+      if (b.low || b.pts.length < 3 || b.h < 3) continue;
+      let pts = b.pts.map(([x, n]) => [x, -n]); // 월드 x, z
+      // 시계/반시계에 상관없이 바깥쪽을 알도록 넓이 부호 확인 (x-z 평면)
+      let area = 0;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) area += (pts[j][0] - pts[i][0]) * (pts[j][1] + pts[i][1]);
+      if (area < 0) pts = pts.reverse();
+      const n = pts.length;
+      const w = Math.min(8, Math.max(1.5, 1 + b.h * 0.08)) * scale;
+      // 꼭짓점마다 양옆 변의 바깥 법선 평균 방향으로 w만큼 (뾰족한 모서리는 너무 길어지지 않게)
+      const outer = pts.map((p, i) => {
+        const a = pts[(i + n - 1) % n], c = pts[(i + 1) % n];
+        const e1 = [p[0] - a[0], p[1] - a[1]], e2 = [c[0] - p[0], c[1] - p[1]];
+        const l1 = Math.hypot(...e1) || 1, l2 = Math.hypot(...e2) || 1;
+        const n1 = [e1[1] / l1, -e1[0] / l1], n2 = [e2[1] / l2, -e2[0] / l2];
+        let mx = n1[0] + n2[0], mz = n1[1] + n2[1];
+        const ml = Math.hypot(mx, mz) || 1;
+        mx /= ml; mz /= ml;
+        const k = w / Math.max(0.6, mx * n2[0] + mz * n2[1]);
+        return [p[0] + mx * k, p[1] + mz * k];
+      });
+      const start = col.length;
+      const y = (x, z) => this.groundAt(x, z) + 0.06;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, A = pts[i], B = pts[j], C = outer[j], D = outer[i];
+        for (const [q, a] of [[A, 0.5], [B, 0.5], [C, 0], [A, 0.5], [C, 0], [D, 0]]) {
+          pos.push(q[0], y(q[0], q[1]), q[1]);
+          col.push(0.08, 0.07, 0.1, a);
+        }
+      }
+      b.ao = [start, col.length];
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    }));
+    m.renderOrder = 1;
+    m.frustumCulled = false;
+    this.aoMesh = m;
+    return m;
+  }
+
+  // 먹힌 건물의 그림자 띠 지우기
+  hideContactShadow(b) {
+    if (!b.ao || !this.aoMesh) return;
+    const attr = this.aoMesh.geometry.attributes.color;
+    for (let k = b.ao[0] + 3; k < b.ao[1]; k += 4) attr.array[k] = 0;
+    attr.needsUpdate = true;
   }
 
   addBuilding({ pts, h, name, nameEn = '', mesh, x, z, ext, landmark = false, kind }) {

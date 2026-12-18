@@ -38,9 +38,9 @@ function windowPane(g, x, y, w, h, frame = '#e8e8e4') {
   g.fillStyle = frame;
   g.fillRect(x - 4, y - 4, w + 8, h + 8);
   const gr = g.createLinearGradient(x, y, x + w, y + h);
-  gr.addColorStop(0, '#6f8796');
-  gr.addColorStop(0.5, '#3d4d58');
-  gr.addColorStop(1, '#55697a');
+  gr.addColorStop(0, '#9db6c8');
+  gr.addColorStop(0.5, '#5d7484');
+  gr.addColorStop(1, '#7890a2');
   g.fillStyle = gr;
   g.fillRect(x, y, w, h);
   g.fillStyle = frame;
@@ -104,26 +104,28 @@ const FACADE_DRAW = {
   },
   commercial(g) {
     const r = rng(53);
-    g.fillStyle = '#9b9c99';
+    g.fillStyle = '#aaaba7';
     g.fillRect(0, 0, 256, 214);
     for (let y = 0; y < 214; y += 30) for (let x = 0; x < 256; x += 30) {
-      const v = 150 + r() * 16;
+      const v = 172 + r() * 16;
       g.fillStyle = `rgb(${v},${v},${v - 4})`;
       g.fillRect(x + 1, y + 1, 28, 28);
     }
     windowPane(g, 16, 40, 224, 130, '#b9bcbe');
   },
   glass(g) {
-    const gr = g.createLinearGradient(0, 0, 256, 214);
-    gr.addColorStop(0, '#71899a');
-    gr.addColorStop(0.45, '#3e5363');
-    gr.addColorStop(1, '#5d7484');
+    // 하늘이 비친 유리: 위는 밝은 하늘색, 아래로 갈수록 짙게
+    const gr = g.createLinearGradient(0, 0, 90, 214);
+    gr.addColorStop(0, '#c2d1da');
+    gr.addColorStop(0.5, '#90a3af');
+    gr.addColorStop(1, '#7a8d99');
     g.fillStyle = gr;
     g.fillRect(0, 0, 256, 214);
-    g.fillStyle = 'rgba(210,220,226,0.9)';
-    for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 5, 214);
-    g.fillStyle = 'rgba(40,48,54,0.9)';
-    g.fillRect(0, 0, 256, 14);
+    // 세로 멀리언은 성기게, 층 사이 띠는 얇고 밝게 (촘촘하면 멀리서 자글자글해 보인다)
+    g.fillStyle = 'rgba(215,222,226,0.85)';
+    for (let x = 0; x < 256; x += 128) g.fillRect(x, 0, 4, 214);
+    g.fillStyle = 'rgba(90,100,108,0.85)';
+    g.fillRect(0, 0, 256, 8);
     g.fillStyle = 'rgba(255,255,255,0.08)';
     g.fillRect(0, 20, 256, 50);
   },
@@ -290,15 +292,17 @@ function buildAtlas() {
   const material = new THREE.MeshLambertMaterial({ map: tex });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 tile;\nvarying vec4 vTile;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvTile = tile;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 tile;\nattribute vec3 tint;\nvarying vec4 vTile;\nvarying vec3 vTint;\nvarying float vY;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvTile = tile;\nvTint = tint;\nvY = position.y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vTile;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vTile;\nvarying vec3 vTint;\nvarying float vY;')
       .replace('#include <map_fragment>', `
 #ifdef USE_MAP
   vec2 tuv = vTile.xy + fract(vMapUv) * vTile.zw;
   diffuseColor *= textureGrad(map, tuv, dFdx(vMapUv) * vTile.zw, dFdy(vMapUv) * vTile.zw);
-#endif`);
+#endif
+  // 건물마다 조금씩 다른 색, 땅에 닿는 아래쪽은 어둡게 (주변 가림 그림자)
+  diffuseColor.rgb *= vTint * mix(0.6, 1.0, smoothstep(0.0, 4.5, vY));`);
   };
   material.customProgramCacheKey = () => 'facade-atlas';
   return { material, tiles };
@@ -361,6 +365,10 @@ export function koreanBuilding(b, bi, { material, tiles }) {
   cn /= pts.length;
 
   const pos = [], nor = [], uv = [], tile = [];
+  // 건물마다 밝기·색온도를 조금씩 다르게 (같은 무늬가 반복돼 보이지 않게)
+  const th = hashStr(`${b.n || ''}#${bi}`);
+  const bright = 0.88 + ((th % 997) / 997) * 0.2, warm = (((th >>> 10) % 101) / 101 - 0.5) * 0.08;
+  const tint = [bright * (1 + warm), bright, bright * (1 - warm)];
   const push = (x, y, z, nx, ny, nz, u, v, t) => {
     pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(u, v); tile.push(t[0], t[1], t[2], t[3]);
   };
@@ -483,6 +491,9 @@ export function koreanBuilding(b, bi, { material, tiles }) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('tile', new THREE.Float32BufferAttribute(tile, 4));
+  const tints = new Float32Array(pos.length);
+  for (let k = 0; k < tints.length; k += 3) tints.set(tint, k);
+  g.setAttribute('tint', new THREE.BufferAttribute(tints, 3));
   g.computeBoundingSphere();
   const mesh = new THREE.Mesh(g, material);
   mesh.position.set(cx, 0, -cn);

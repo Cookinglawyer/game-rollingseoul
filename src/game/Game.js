@@ -178,8 +178,9 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; // 사진 같은 색감
-    this.renderer.toneMappingExposure = 1.05;
+    // ACES는 색이 바래 보여서, 색을 살리면서 밝은 곳만 눌러 주는 Neutral로
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.01, 3000);
     this._resize = () => {
       const w = this.root.clientWidth, h = this.root.clientHeight;
@@ -200,7 +201,8 @@ export class Game {
     scene.fog = new THREE.Fog(weather.horizon, 60, 700);
     this.sky = createSky(weather, this.sunDir);
     scene.add(this.sky);
-    scene.add(new THREE.HemisphereLight('#d7e4ee', '#7d7468', weather.hemi));
+    // 하늘빛(위)과 땅에서 튀는 빛(아래). 그늘이 너무 검지 않게 조금 밝게
+    scene.add(new THREE.HemisphereLight('#e4eefa', '#9a8e7e', weather.hemi * 1.2));
     const sun = (this.sun = new THREE.DirectionalLight(weather.sunColor, weather.sun));
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -438,6 +440,7 @@ export class Game {
   absorbBuilding(b) {
     b.alive = false;
     this.world.refreshNav(b);
+    this.world.hideContactShadow(b);
     if (b.inPlay) this.bEaten++;
     this.eaten++;
     const c = this.ball.position;
@@ -605,7 +608,7 @@ export class Game {
     const pg = this.player.group.position;
     pg.y = this.world.groundAt(pg.x, pg.z);
     this.updateCamera(dt);
-    this.fx.update(dt, Math.max(0.02, this.drawR * 0.2), Math.max(3, this.r * 9));
+    this.fx.update(dt, Math.max(0.02, this.drawR * 0.14), Math.max(3, this.r * 9));
     this.gulp *= Math.exp(-dt * 7);
     this.ball.scale.setScalar(1 + 0.1 * this.gulp);
     this.updateHud(dt);
@@ -831,7 +834,7 @@ export class Game {
     if (this._camReady) cam.lerp(want, 1 - Math.exp(-dt * 8));
     else { cam.copy(want); this._camReady = true; }
     this.camera.near = Math.max(0.005, r * 0.08);
-    this.camera.far = Math.max(3000, (500 + r * 120) * 1.05); // 안개 끝까지
+    this.camera.far = Math.max(3000, (700 + r * 140) * 1.05); // 안개 끝까지
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(c.x, c.y + r * 0.4, c.z);
     // 건물을 먹으면 잠깐 흔들림
@@ -852,8 +855,9 @@ export class Game {
     sh.updateProjectionMatrix();
     this.sun.target.position.set(c.x, floor, c.z);
     this.sun.position.set(c.x + this.sunDir.x * ext * 3, floor + this.sunDir.y * ext * 3, c.z + this.sunDir.z * ext * 3);
-    this.scene.fog.near = 30 + r * 40;
-    this.scene.fog.far = 500 + r * 120;
+    // 공기 원근: 가까운 곳은 또렷하게, 먼 곳만 하늘색으로 옅게
+    this.scene.fog.near = 70 + r * 45;
+    this.scene.fog.far = 700 + r * 140;
     this.sky.follow(this.camera, dt);
   }
 
